@@ -1,0 +1,8 @@
+{
+  "name": "CareerPilot AI",
+  "description": "End-to-end autonomous job search, multi-portal job hunting, AI resume tailoring, and automated application command center.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

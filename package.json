@@ -1,0 +1,27 @@
+{
+  "name": "careerpilot-ai",
+  "version": "1.0.0",
+  "description": "CareerPilot AI - Autonomous Job Search Dashboard & Career Assistant",
+  "type": "module",
+  "main": "web/server.js",
+  "scripts": {
+    "dev": "node web/server.js",
+    "start": "node web/server.js",
+    "build": "node --check web/server.js && node --check web/ai-toolkit.js && node --check tools/autopilot.js && node --check tools/db.js && node --check tools/profile.js && node --check tools/generate_pdfs.js && node --check tools/scheduler.js",
+    "lint": "npm test",
+    "autopilot": "node tools/autopilot.js",
+    "migrate:mongo": "node tools/migrate_to_mongo.js",
+    "test": "node --check web/server.js && node --check web/ai-toolkit.js && node --check tools/db.js && node --check tools/profile.js && node --check tools/autopilot.js && node --check tools/generate_pdfs.js && node --check tools/autofill/autofill.js && node --test tests/test_api_integration.mjs tests/test_web_security.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "mongodb": "^6.10.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0"
+  }
+}

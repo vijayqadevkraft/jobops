@@ -1,0 +1,198 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions (Evaluation Order: Auth -> Static Validation -> State)
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 100 && id.matches('^[a-zA-Z0-9_-]{1,100}$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_.:-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalHttpUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isOptionalHttpsUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https://.+'));
+    }
+
+    function isValidJobStatus(status) {
+      return status in ['discovered', 'drafted', 'applied', 'interview', 'offer', 'rejected', 'archived'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'photoURL', 'syncSeeded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'syncSeeded', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isBoundedString(data.displayName, 0, 120)
+        && isBoundedString(data.email, 3, 254)
+        && data.email == request.auth.token.email
+        && isOptionalHttpsUrl(data.photoURL, 512)
+        && data.syncSeeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJobApplication(data, userId, jobId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'company', 'role', 'sector', 'role_type', 'channel',
+          'status', 'fit_rating', 'notes', 'source', 'date', 'posted_date',
+          'cv_file', 'cover_letter_file', 'contact_person', 'deadline',
+          'submitted_at', 'confirmation_evidence', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'company', 'role', 'sector', 'role_type', 'channel',
+          'status', 'fit_rating', 'notes', 'source', 'date', 'posted_date',
+          'cv_file', 'cover_letter_file', 'contact_person', 'deadline',
+          'submitted_at', 'confirmation_evidence', 'createdAt', 'updatedAt'
+        ])
+        && data.id == jobId
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.company, 1, 150)
+        && isBoundedString(data.role, 1, 200)
+        && isBoundedString(data.sector, 0, 100)
+        && isBoundedString(data.role_type, 0, 80)
+        && isBoundedString(data.channel, 0, 100)
+        && isValidJobStatus(data.status)
+        && isBoundedString(data.fit_rating, 0, 32)
+        && isBoundedString(data.notes, 0, 2000)
+        && isOptionalHttpUrl(data.source, 1024)
+        && isBoundedString(data.date, 0, 32)
+        && isBoundedString(data.posted_date, 0, 32)
+        && isBoundedString(data.cv_file, 0, 300)
+        && isBoundedString(data.cover_letter_file, 0, 300)
+        && isBoundedString(data.contact_person, 0, 150)
+        && isBoundedString(data.deadline, 0, 32)
+        && isBoundedString(data.submitted_at, 0, 64)
+        && isBoundedString(data.confirmation_evidence, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isJobStatusUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'status', 'submitted_at', 'confirmation_evidence', 'updatedAt'
+      ]);
+    }
+
+    function isJobContentUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'company', 'role', 'sector', 'role_type', 'channel',
+        'status', 'fit_rating', 'notes', 'source', 'date', 'posted_date',
+        'cv_file', 'cover_letter_file', 'contact_person', 'deadline',
+        'submitted_at', 'confirmation_evidence', 'updatedAt'
+      ]);
+    }
+
+    // =========================================================================
+    // User Profile Collection (Strictly Owner-Only PII)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isValidUid(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidUid(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidUid(userId)
+        && isOwner(userId)
+        && existing().uid == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'syncSeeded', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidUid(userId)
+        && isOwner(userId)
+        && existing().uid == request.auth.uid;
+
+      // =======================================================================
+      // Tracked Job Applications Subcollection
+      // =======================================================================
+      match /jobs/{jobId} {
+        allow get: if isValidUid(userId)
+          && isValidId(jobId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidUid(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidUid(userId)
+          && isValidId(jobId)
+          && isOwner(userId)
+          && isValidJobApplication(incoming(), userId, jobId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidUid(userId)
+          && isValidId(jobId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && existing().status != 'archived'
+          && (isJobStatusUpdate() || isJobContentUpdate())
+          && isValidJobApplication(incoming(), userId, jobId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time;
+
+        allow delete: if isValidUid(userId)
+          && isValidId(jobId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && existing().status != 'archived';
+      }
+    }
+
+    // =========================================================================
+    // Default-Deny Catch-All
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

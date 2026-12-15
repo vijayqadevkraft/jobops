@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated candidate profile and cloud synchronization metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication user ID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In.",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address from Google Sign-In.",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL or empty string.",
+          "maxLength": 512
+        },
+        "syncSeeded": {
+          "type": "boolean",
+          "description": "Indicates whether initial local workspace jobs have been synced to Firestore."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "syncSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "A tracked job opportunity and its application progress owned by a single user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable job identifier matching the document ID.",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "company": {
+          "type": "string",
+          "description": "Hiring company name.",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "role": {
+          "type": "string",
+          "description": "Job title or role name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sector": {
+          "type": "string",
+          "description": "Industry sector or portal category.",
+          "maxLength": 100
+        },
+        "role_type": {
+          "type": "string",
+          "description": "Work arrangement or role category (e.g., Remote, Full-Time).",
+          "maxLength": 80
+        },
+        "channel": {
+          "type": "string",
+          "description": "Discovery portal or submission channel.",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "description": "Application pipeline stage.",
+          "enum": [
+            "discovered",
+            "drafted",
+            "applied",
+            "interview",
+            "offer",
+            "rejected",
+            "archived"
+          ]
+        },
+        "fit_rating": {
+          "type": "string",
+          "description": "Calculated ATS/profile fit rating label.",
+          "maxLength": 32
+        },
+        "notes": {
+          "type": "string",
+          "description": "Job summary, match rationale, or candidate notes.",
+          "maxLength": 2000
+        },
+        "source": {
+          "type": "string",
+          "description": "Canonical job posting URL (http/https) or empty string.",
+          "maxLength": 1024
+        },
+        "date": {
+          "type": "string",
+          "description": "Date tracked or applied (YYYY-MM-DD or short date label).",
+          "maxLength": 32
+        },
+        "posted_date": {
+          "type": "string",
+          "description": "Date the job posting was published.",
+          "maxLength": 32
+        },
+        "cv_file": {
+          "type": "string",
+          "description": "Path or filename of generated tailored CV.",
+          "maxLength": 300
+        },
+        "cover_letter_file": {
+          "type": "string",
+          "description": "Path or filename of generated tailored cover letter.",
+          "maxLength": 300
+        },
+        "contact_person": {
+          "type": "string",
+          "description": "Recruiter or hiring manager contact.",
+          "maxLength": 150
+        },
+        "deadline": {
+          "type": "string",
+          "description": "Application deadline if listed.",
+          "maxLength": 32
+        },
+        "submitted_at": {
+          "type": "string",
+          "description": "ISO timestamp when application was submitted.",
+          "maxLength": 64
+        },
+        "confirmation_evidence": {
+          "type": "string",
+          "description": "Portal confirmation number or submission note.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the job record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the job record was last modified."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "company",
+        "role",
+        "sector",
+        "role_type",
+        "channel",
+        "status",
+        "fit_rating",
+        "notes",
+        "source",
+        "date",
+        "posted_date",
+        "cv_file",
+        "cover_letter_file",
+        "contact_person",
+        "deadline",
+        "submitted_at",
+        "confirmation_evidence",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile and sync metadata document owned strictly by {userId}."
+    },
+    "/users/{userId}/jobs/{jobId}": {
+      "schema": {
+        "$ref": "#/entities/JobApplication"
+      },
+      "description": "Private subcollection of tracked job applications owned strictly by {userId}."
+    }
+  }
+}
